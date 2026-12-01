@@ -1,0 +1,16 @@
+# Faz o Prometheus (kube-prometheus-stack, release "monitoring") coletar o /metrics do backend.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend
+  namespace: shopflow
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

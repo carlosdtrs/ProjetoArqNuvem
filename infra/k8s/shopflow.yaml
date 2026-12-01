@@ -1,15 +1,15 @@
 # ShopFlow no Kubernetes (k3s)
-# Os Services mantem os mesmos nomes do docker-compose (postgres-orders, backend, frontend),
-# porque o backend usa o host "postgres-orders" fixo no codigo.
+# Os Services mantem os mesmos nomes do docker-compose (postgres-orders, backend, frontend):
+# o backend usa DB_HOST=postgres-orders e o Nginx do frontend encaminha /api para "backend:3000".
 #
 # Antes de aplicar:
 #   kubectl create namespace shopflow
 #   kubectl create secret generic shopflow-db -n shopflow \
 #     --from-literal=POSTGRES_DB=orders_db \
 #     --from-literal=POSTGRES_USER=shopflow_user \
-#     --from-literal=POSTGRES_PASSWORD='<senha usada no backend>'
+#     --from-literal=POSTGRES_PASSWORD='<senha do banco>'
 #   kubectl create configmap db-init -n shopflow --from-file=init.sql=db/init.sql
-# Trocar DOCKERHUB_USER pelo usuario onde as imagens foram publicadas.
+# Trocar GHCR_USER pelo usuario (minusculo) onde as imagens foram publicadas no ghcr.io.
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -103,16 +103,36 @@ spec:
               app: backend
       containers:
         - name: backend
-          image: DOCKERHUB_USER/shopflow-backend:v1
+          image: ghcr.io/GHCR_USER/shopflow-backend:v1
           ports:
             - containerPort: 3000
+          env:
+            - name: DB_HOST
+              value: postgres-orders
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: shopflow-db
+                  key: POSTGRES_DB
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: shopflow-db
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: shopflow-db
+                  key: POSTGRES_PASSWORD
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /ready
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 5
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /health
               port: 3000
             initialDelaySeconds: 15
             periodSeconds: 10
@@ -129,11 +149,14 @@ kind: Service
 metadata:
   name: backend
   namespace: shopflow
+  labels:
+    app: backend
 spec:
   selector:
     app: backend
   ports:
-    - port: 3000
+    - name: http
+      port: 3000
       targetPort: 3000
 ---
 apiVersion: apps/v1
@@ -160,7 +183,7 @@ spec:
               app: frontend
       containers:
         - name: frontend
-          image: DOCKERHUB_USER/shopflow-frontend:v1
+          image: ghcr.io/GHCR_USER/shopflow-frontend:v1
           ports:
             - containerPort: 80
           readinessProbe:
