@@ -93,9 +93,9 @@ resource "aws_security_group" "cluster" {
     cidr_blocks = ["0.0.0.0/0"]
   }
   ingress {
-    description = "Grafana (NodePort) do meu IP"
-    from_port   = 30300
-    to_port     = 30300
+    description = "HTTPS (Traefik)"
+    from_port   = 443
+    to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -138,6 +138,11 @@ resource "aws_instance" "server" {
   subnet_id              = aws_subnet.public[0].id
   vpc_security_group_ids = [aws_security_group.cluster.id]
   key_name               = aws_key_pair.key.key_name
+  iam_instance_profile   = "LabInstanceProfile"
+  metadata_options {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
   lifecycle {
     ignore_changes = [ami]
   }
@@ -158,6 +163,11 @@ resource "aws_instance" "agent" {
   subnet_id              = aws_subnet.public[1].id
   vpc_security_group_ids = [aws_security_group.cluster.id]
   key_name               = aws_key_pair.key.key_name
+  iam_instance_profile   = "LabInstanceProfile"
+  metadata_options {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
   lifecycle {
     ignore_changes = [ami]
   }
@@ -172,6 +182,11 @@ resource "aws_instance" "agent" {
   tags = { Name = "${var.project}-k3s-agent" }
 }
 
-output "server_public_ip" { value = aws_instance.server.public_ip }
+resource "aws_eip" "server" {
+  instance = aws_instance.server.id
+  domain   = "vpc"
+}
+
+output "server_public_ip" { value = aws_eip.server.public_ip }
 output "agent_public_ip"  { value = aws_instance.agent.public_ip }
 output "sqs_url"          { value = aws_sqs_queue.eventos.url }
