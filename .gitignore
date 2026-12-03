@@ -6,3 +6,9 @@ dist/
 # Docker e Logs
 *.log
 .DS_Store
+
+# infra
+*.tfstate*
+.terraform/
+*.tfvars
+.aws/
