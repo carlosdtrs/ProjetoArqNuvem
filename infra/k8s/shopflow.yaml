@@ -103,12 +103,20 @@ spec:
               app: backend
       containers:
         - name: backend
-          image: ghcr.io/GHCR_USER/shopflow-backend:v1
+          image: ghcr.io/GHCR_USER/shopflow-backend:v3
           ports:
             - containerPort: 3000
+          envFrom:
+            # JWT_SECRET e SEED_PASSWORD_* (cliente, vendedor, supervisor): criados por scripts/deploy-v3.sh
+            - secretRef:
+                name: shopflow-auth
           env:
             - name: DB_HOST
               value: postgres-orders
+            - name: AWS_REGION
+              value: us-west-2
+            - name: SQS_QUEUE_URL
+              value: SQS_QUEUE_URL_AQUI
             - name: DB_NAME
               valueFrom:
                 secretKeyRef:
@@ -142,7 +150,7 @@ spec:
               memory: 64Mi
             limits:
               cpu: 300m
-              memory: 192Mi
+              memory: 256Mi
 ---
 apiVersion: v1
 kind: Service
@@ -183,7 +191,7 @@ spec:
               app: frontend
       containers:
         - name: frontend
-          image: ghcr.io/GHCR_USER/shopflow-frontend:v1
+          image: ghcr.io/GHCR_USER/shopflow-frontend:v3
           ports:
             - containerPort: 80
           readinessProbe:
